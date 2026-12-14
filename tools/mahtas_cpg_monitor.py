@@ -57,7 +57,7 @@ class Parser(HTMLParser):
             self.row=None
 
 def fetch(url, limit=12*1024*1024):
-    req=Request(url,headers={"User-Agent":"MyCPG-MaHTAS-Monitor/1.0"})
+    req=Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"})
     with urlopen(req,timeout=45) as r:
         body=r.read(limit+1)
         if len(body)>limit: raise ValueError("Response too large")
@@ -145,7 +145,7 @@ def existing_entries():
         return json.loads(out.read_text(encoding="utf-8")).get("cpgs",[])
 
 def fingerprint(url):
-    req=Request(url,headers={"User-Agent":"MyCPG-MaHTAS-Monitor/1.0"})
+    req=Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"})
     h=hashlib.sha256(); size=0
     with urlopen(req,timeout=60) as r:
         ctype=r.headers.get("Content-Type","").lower()
