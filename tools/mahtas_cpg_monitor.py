@@ -14,12 +14,14 @@ import subprocess
 import sys
 import tempfile
 from urllib.parse import urlencode, urljoin, urlparse
-from urllib.request import Request, urlopen
+import http.cookiejar
+from urllib.request import Request, build_opener, HTTPCookieProcessor, urlopen
 
 MAHTAS_URL = "https://mymahtas.moh.gov.my/index.php/docman-list/publications/cpg-clinical-practice-guideline"
 MAHTAS_SEARCH_URL = "https://mymahtas2.moh.gov.my/index.php/main/carian/CPG"
 MAHTAS_LIST_URL = "https://mymahtas2.moh.gov.my/index.php/main/listSearchDokumen"
 MAHTAS_DOCS_URL = "https://mymahtas2.moh.gov.my/index.php/main/listJsonDocModal"
+SESSION = build_opener(HTTPCookieProcessor(http.cookiejar.CookieJar()))
 ROOT = Path(__file__).resolve().parents[1]
 STATE_PATH = ROOT / "data" / "mahtas_cpg_state.json"
 DRAFT_DIR = ROOT / ".drafts" / "mahtas"
@@ -61,7 +63,7 @@ class Parser(HTMLParser):
 
 def fetch(url, limit=12*1024*1024):
     req=Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"})
-    with urlopen(req,timeout=45) as r:
+    with SESSION.open(req,timeout=75) as r:
         body=r.read(limit+1)
         if len(body)>limit: raise ValueError("Response too large")
         return body,r.headers.get("Content-Type","")
@@ -74,7 +76,7 @@ def post_form(url, values, limit=12*1024*1024):
         "Content-Type":"application/x-www-form-urlencoded; charset=UTF-8",
         "X-Requested-With":"XMLHttpRequest",
         "Referer":MAHTAS_SEARCH_URL})
-    with urlopen(req,timeout=45) as r:
+    with SESSION.open(req,timeout=75) as r:
         body=r.read(limit+1)
         if len(body)>limit: raise ValueError("Response too large")
         return body,r.headers.get("Content-Type","")
@@ -144,7 +146,7 @@ def existing_entries():
 def fingerprint(url):
     req=Request(url,headers={"User-Agent":"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"})
     h=hashlib.sha256(); size=0
-    with urlopen(req,timeout=60) as r:
+    with SESSION.open(req,timeout=75) as r:
         ctype=r.headers.get("Content-Type","").lower()
         while True:
             chunk=r.read(1024*1024)
@@ -228,6 +230,7 @@ def rotate(items, start, limit):
 def main():
     date=dt.datetime.now(dt.timezone.utc).date().isoformat()
     try:
+        fetch(MAHTAS_SEARCH_URL)  # warm the MaHTAS session before its AJAX listing request
         body,_=post_form(MAHTAS_LIST_URL,{"mydokumen_modul_id":"CPG",
                                           "mydokumen_published_date":"",
                                           "mydokumen_tajuk":""})
